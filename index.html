@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>OpenText Task Queue Monitor v2</title>
+
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+
+<style>
+*{
+  box-sizing:border-box;
+  font-family:Segoe UI, Arial, sans-serif;
+}
+
+:root{
+  --ot-blue:#002b5c;
+  --ot-light-blue:#0072ce;
+  --bg:#f4f7fb;
+
+  --green:#a5d6a7;
+  --light-green:#d8f5d0;
+  --red:#f8b4b4;
+  --orange:#ffd8a8;
+  --cream:#fff3b0;
+  --blue:#d6e9ff;
+  --purple:#e9d5ff;
+}
+
+body{
+  margin:0;
+  background:var(--bg);
+}
+
+header{
+  background:linear-gradient(90deg,var(--ot-blue),var(--ot-light-blue));
+  color:white;
+  padding:18px 24px;
+  display:flex;
+  align-items:center;
+  gap:15px;
+}
+
+.logo{
+  width:42px;
+  height:42px;
+  border-radius:50%;
+  background:white;
+  color:var(--ot-blue);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-weight:bold;
+}
+
+.container{
+  padding:20px;
+}
+
+.upload-box,.table-wrapper,.accordion{
+  background:white;
+  border-radius:12px;
+  box-shadow:0 2px 8px rgba(0,0,0,0.08);
+}
+
+.upload-box{
+  padding:20px;
+  margin-bottom:20px;
+}
+
+.summary{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  gap:15px;
+  margin-bottom:20px;
+}
+
+.card{
+  background:white;
+  padding:20px;
+  border-left:5px solid var(--ot-light-blue);
+  border-radius:10px;
+  box-shadow:0 2px 8px rgba(0,0,0,0.08);
+}
+
+.card h3{
+  margin:0 0 10px;
+  color:#666;
+  font-size:14px;
+}
+
+
+.top-bar{
+ display:flex;
+ align-items:flex-start;
+ gap:10px;
+}
+
+/* LEFT ICON COLUMN */
+.icon-panel{
+ display:flex;
+ flex-direction:column;
+ align-items:center;
+ gap:10px;
+}
+
+/* ICON STYLE */
+.icon-btn{
+ font-size:22px;
+ cursor:pointer;
+ color:var(--ot-blue);
+ transition:0.2s;
+}
+
+.icon-btn:hover{
+ transform:scale(1.15);
+}
+
+
+.summary.one-line{
+ display:flex;
+ gap:10px;
+ overflow-x:auto;
+ flex-wrap:nowrap;
+}
+
+.card.small{
+ padding:10px 12px;
+ min-width:120px;
+ border-left:4px solid #0072ce;
+ cursor:pointer;
+ transition:0.2s;
+}
+
+
+.card.small:hover{
+ transform:translateY(-2px);
+ box-shadow:0 4px 10px rgba(0,0,0,0.15);
+}
+
+.card.small.active{
+ border-left:4px solid #ff9800;
+ background:#eef5ff;
+}
+
+
+.card.small h3{
+ margin:0;
+ font-size:11px;
+ color:#666;
+}
+
+.card.small div{
+ font-size:18px;
+ font-weight:bold;
+ color:#002b5c;
+}
+
+
+.card .value{
+  font-size:34px;
+  font-weight:bold;
+  color:var(--ot-blue);
+}
+
+.tabs{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  margin-bottom:15px;
+}
+
+.tab-btn{
+  border:none;
+  background:#d8e3f1;
+  color:var(--ot-blue);
+  padding:10px 18px;
+  border-radius:8px;
+  cursor:pointer;
+  font-weight:600;
+}
+
+.tab-btn.active{
+  background:var(--ot-blue);
+  color:white;
+}
+
+.tab-content{
+  display:none;
+}
+
+.tab-content.active{
+  display:block;
+}
+
+.table-wrapper{
+  overflow:auto;
+  max-height:75vh;
+}
+
+table{
+  width:100%;
+  border-collapse:collapse;
+  min-width:1600px;
+}
+
+th,td{
+  border:1px solid #e5e7eb;
+  padding:10px;
+  text-align:left;
+  font-size:13px;
+  white-space:nowrap;
+}
+
+th{
+  background:var(--ot-blue);
+  color:white;
+  position:sticky;
+  top:0;
+  z-index:3;
+}
+
+tr:nth-child(even){
+  background:#f9fbfd;
+}
+
+tr:hover{
+  background:#eef5ff;
+}
+
+.filter-btn{
+  margin-left:6px;
+  cursor:pointer;
+  font-size:11px;
+  background:white;
+  color:var(--ot-blue);
+  border:none;
+  border-radius:4px;
+  padding:2px 5px;
+}
+
+.filter-popup{
+  display:none;
+  position:absolute;
+  background:white;
+  color:black;
+  border:1px solid #ccc;
+  padding:10px;
+  border-radius:8px;
+  max-height:250px;
+  overflow:auto;
+  z-index:999;
+  min-width:220px;
+  box-shadow:0 4px 10px rgba(0,0,0,0.15);
+}
+
+.filter-popup label{
+  display:block;
+  margin-bottom:5px;
+}
+
+.filter-search{
+  width:100%;
+  margin-bottom:8px;
+}
+
+.accordion{
+  margin-bottom:12px;
+  overflow:hidden;
+}
+
+.accordion-header{
+  background:var(--ot-blue);
+  color:white;
+  padding:14px 18px;
+  cursor:pointer;
+  display:flex;
+  justify-content:space-between;
+  font-weight:bold;
+}
+
+.accordion-content{
+  display:none;
+}
+
+.accordion.active .accordion-content{
+  display:block;
+}
+
+.green{background:var(--green)!important;}
+.lightgreen{background:var(--light-green)!important;}
+.red{background:var(--red)!important;}
+.orange{background:var(--orange)!important;}
+.cream{background:var(--cream)!important;}
+.blue{background:var(--blue)!important;}
+.purple{background:var(--purple)!important;}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">OT</div>
+  <h2>Task Queue Monitoring Portal</h2>
+</header>
+
+<div class="container">
+
+<!--
+<div class="upload-box">
+<input type="file" id="csvFile" accept=".csv"/>
+</div>
+-->
+
+<!-- TOP ACTION BAR -->
+<div style="
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:12px;
+">
+
+  <!-- LEFT SECTION -->
+  <div style="
+    display:flex;
+    align-items:center;
+    gap:15px;
+  ">
+
+    <!-- OPEN FOLDER ICON ALWAYS VISIBLE -->
+    <label for="csvFile"
+      style="
+        cursor:pointer;
+        font-size:28px;
+        color:#002b5c;
+        line-height:1;
+        display:flex;
+        align-items:center;
+      "
+      title="Upload CSV">
+      📁
+    </label>
+
+    <!-- FILE INFO HIDDEN INITIALLY -->
+    <div id="fileInfoSection"
+      style="
+        display:none;
+        background:white;
+        padding:10px 15px;
+        border-radius:10px;
+        box-shadow:0 2px 8px rgba(0,0,0,0.08);
+        font-size:13px;
+        color:#444;
+        gap:20px;
+        align-items:center;
+      ">
+
+      <div>
+        <strong style="color:#002b5c;">File:</strong>
+        <span id="fileName"></span>
+      </div>
+
+      <div>
+        <strong style="color:#002b5c;">Timestamp:</strong>
+        <span id="fileTimestamp"></span>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- EMAIL BUTTON HIDDEN INITIALLY -->
+<div id="emailButton"
+  onclick="openReportModal()"
+  style="
+    display:none;
+    align-items:center;
+    justify-content:center;
+    font-size:28px;
+    cursor:pointer;
+    line-height:1;
+  "
+  title="Send Report">
+  📩
+</div>
+
+</div>
+
+<!-- HIDDEN FILE INPUT -->
+<input type="file" id="csvFile" accept=".csv" hidden />
+
+
+
+
+<!--
+<div class="summary">
+<div class="card"><h3>Total Tasks</h3><div class="value" id="totalTasks">0</div></div>
+<div class="card"><h3>Nearing SLA</h3><div class="value" id="slaCount"></div></div>
+<div class="card"><h3>M2P</h3><div class="value" id="m2pCount"></div></div>
+<div class="card"><h3>Feedback</h3><div class="value" id="feedbackCount"></div></div>
+<div class="card"><h3>Unassigned</h3><div class="value" id="unassignedCount"></div></div>
+</div>
+-->
+
+<!--
+<div class="summary one-line">
+  <div class="card small"><h3>Total</h3><div id="totalTasks">0</div></div>
+  <div class="card small"><h3>Unassigned</h3><div id="unassignedCount"></div></div>
+  <div class="card small"><h3>Nearing SLA</h3><div id="slaCount"></div></div>
+  <div class="card small"><h3>M2P</h3><div id="m2pCount"></div></div>
+  <div class="card small"><h3>Feedback</h3><div id="feedbackCount"></div></div>
+  <div class="card small"><h3>EE</h3><div id="eeCount"></div></div>
+  <div class="card small"><h3>Action</h3><div id="actionCount"></div></div>
+  <div class="card small"><h3>On Hold</h3><div id="onholdCount"></div></div>
+</div>
+-->
+
+
+
+<div class="top-bar">
+
+
+  <div class="summary one-line">
+    <div class="card small" onclick="filterView('all', this)"><h3>All Tasks</h3><div id="totalTasks">0</div></div>
+    <div class="card small" onclick="filterView('team', this)"><h3>Assigned</h3><div id="teamCount"></div></div>
+    <div class="card small" onclick="filterView('unassigned', this)"><h3>Unassigned</h3><div id="unassignedCount"></div></div>
+    <div class="card small" onclick="filterView('sla', this)"><h3>Nearing SLA</h3><div id="slaCount"></div></div>
+    <div class="card small" onclick="filterView('m2p', this)"><h3>M2P</h3><div id="m2pCount"></div></div>
+    <div class="card small" onclick="filterView('feedback', this)"><h3>Feedback</h3><div id="feedbackCount"></div></div>
+    <div class="card small" onclick="filterView('ee', this)"><h3>EE</h3><div id="eeCount"></div></div>
+    <div class="card small" onclick="filterView('action', this)"><h3>Action Item</h3><div id="actionCount"></div></div>
+    <div class="card small" onclick="filterView('onhold', this)"><h3>On Hold</h3><div id="onholdCount"></div></div>
+  </div>
+</div>
+
+
+<!--
+<div class="tabs">
+<button class="tab-btn active" data-tab="all">All Tasks</button>
+<button class="tab-btn" data-tab="team">Team Members</button>
+<button class="tab-btn" data-tab="unassigned">Unassigned</button>
+<button class="tab-btn" data-tab="sla">Nearing SLA</button>
+<button class="tab-btn" data-tab="m2p">M2P</button>
+<button class="tab-btn" data-tab="feedback">Feedback</button>
+<button class="tab-btn" data-tab="ee">EE</button>
+<button class="tab-btn" data-tab="action">Action Item</button>
+<button class="tab-btn" data-tab="onhold">On Hold</button>
+</div>
+-->
+
+<div id="all" class="tab-content active"><div class="table-wrapper"><table id="allTable"></table></div></div>
+<div id="team" class="tab-content"><div id="teamContainer"></div></div>
+<div id="unassigned" class="tab-content"><div class="table-wrapper"><table id="unassignedTable"></table></div></div>
+<div id="sla" class="tab-content"><div class="table-wrapper"><table id="slaTable"></table></div></div>
+<div id="m2p" class="tab-content"><div class="table-wrapper"><table id="m2pTable"></table></div></div>
+<div id="feedback" class="tab-content"><div class="table-wrapper"><table id="feedbackTable"></table></div></div>
+<div id="ee" class="tab-content"><div class="table-wrapper"><table id="eeTable"></table></div></div>
+<div id="action" class="tab-content"><div class="table-wrapper"><table id="actionTable"></table></div></div>
+<div id="onhold" class="tab-content"><div class="table-wrapper"><table id="onholdTable"></table></div></div>
+
+
+<div id="all" class="tab-content active">...</div>
+<div id="unassigned" class="tab-content">...</div>
+<div id="sla" class="tab-content">...</div>
+<div id="m2p" class="tab-content">...</div>
+<div id="feedback" class="tab-content">...</div>
+<div id="ee" class="tab-content">...</div>
+<div id="action" class="tab-content">...</div>
+<div id="onhold" class="tab-content">...</div>
+
+
+</div>
+
+<script>
+
+let originalData=[];
+let activeFilters={};
+
+<!--
+document.getElementById('csvFile').addEventListener('change',function(e){
+ const file=e.target.files[0];
+ Papa.parse(file,{
+  header:true,
+  skipEmptyLines:true,
+  complete:function(results){
+   originalData=results.data;
+   processData(originalData);
+  }
+ });
+});
+-->
+
+<!--
+document.getElementById('csvFile').addEventListener('change', function(e){
+ const file = e.target.files[0];
+ if(!file) return;
+
+ Papa.parse(file,{
+   header:true,
+   skipEmptyLines:true,
+   complete:function(results){
+     originalData = results.data;
+     processData(originalData);
+   }
+ });
+});
+-->
+
+<!--
+document.getElementById('csvFile').addEventListener('change', function(e){
+
+ const file = e.target.files[0];
+
+ if(!file) return;
+
+ document.getElementById('fileInfoBar').style.display='block';
+
+ document.getElementById('fileName').innerText = file.name;
+
+ document.getElementById('fileTimestamp').innerText =
+  new Date(file.lastModified).toLocaleString();
+
+ Papa.parse(file,{
+   header:true,
+   skipEmptyLines:true,
+   complete:function(results){
+     originalData = results.data;
+     processData(originalData);
+   }
+ });
+});
+-->
+
+document.getElementById('csvFile').addEventListener('change', function(e){
+
+ const file = e.target.files[0];
+
+ if(!file) return;
+
+document.getElementById('fileInfoSection').style.display='flex';
+
+document.getElementById('emailButton').style.display='flex';
+
+ // FILE INFO
+ document.getElementById('fileName').innerText = file.name;
+
+ document.getElementById('fileTimestamp').innerText =
+   new Date(file.lastModified).toLocaleString();
+
+ Papa.parse(file,{
+   header:true,
+   skipEmptyLines:true,
+   complete:function(results){
+     originalData = results.data;
+     processData(originalData);
+   }
+ });
+});
+
+function processData(data){
+
+ document.getElementById('totalTasks').innerText=data.length;
+
+ renderFilterTable('allTable',data);
+
+ const sla=data.filter(r=>
+  r['Work Order Type']!=='Action Item' &&
+  r['Task Name']!=='On Hold' &&
+  parseDate(r['Work Order Due Date'])
+ ).sort(sortByDate('Work Order Due Date'));
+
+ const slaCounter=sla.filter(r=>{
+   const d=parseDateOnly(r['Work Order Due Date']);
+   return isOlderOrToday(d)||isNextBusinessDay(d);
+ }).length;
+
+ document.getElementById('slaCount').innerText=slaCounter===0?'':slaCounter;
+ renderTable('slaTable',sla);
+
+ const m2p=data.filter(r=>
+   parseDate(r['Requested Deployment Date']) &&
+   r['Task Name']!=='On Hold'
+ ).sort(sortByDate('Requested Deployment Date'));
+
+ const m2pCounter=m2p.filter(r=>{
+   const d=parseDateOnly(r['Requested Deployment Date']);
+   return isOlder(d)||isToday(d);
+ }).length;
+
+ document.getElementById('m2pCount').innerText=m2pCounter===0?'':m2pCounter;
+ renderTable('m2pTable',m2p);
+
+ const feedback=data.filter(r=>{
+   const t=(r['Task Name']||'');
+   return t.startsWith('Customer Feedback')||t.startsWith('Rework');
+ }).sort(sortByDate('Task Start Time'));
+
+ document.getElementById('feedbackCount').innerText=feedback.length;
+ renderTable('feedbackTable',feedback);
+
+ const unassigned=data.filter(r=>
+   !(r['Assigned To']||'').trim() &&
+   r['Task Name']!=='On Hold'
+ ).sort((a,b)=>(a['Work Order Type']||'').localeCompare(b['Work Order Type']||''));
+
+ document.getElementById('unassignedCount').innerText=unassigned.length;
+ renderTable('unassignedTable',unassigned);
+
+ const ee=data.filter(r=>(r['Task Name']||'').startsWith('Quote'))
+ .sort(sortByDate('Task Start Time'));
+ document.getElementById('eeCount').innerText = ee.length
+ renderTable('eeTable',ee);
+
+ const action=data.filter(r=>r['Work Order Type']==='Action Item')
+ .sort(sortByDate('Work Order Due Date'));
+ document.getElementById('actionCount').innerText = action.length;
+ renderTable('actionTable',action);
+
+ const onhold=data.filter(r=>r['Task Name']==='On Hold')
+ .sort(sortByDate('Task Start Time'));
+ document.getElementById('onholdCount').innerText = onhold.length
+ renderTable('onholdTable',onhold);
+ 
+ 
+const teamTasks = data.filter(r =>
+  (r['Assigned To'] || '').trim() &&
+  (r['Assigned To'] || '').toUpperCase() !== 'UNASSIGNED'
+);
+document.getElementById('teamCount').innerText = teamTasks.length;
+
+
+ renderTeamMembers(data);
+}
+
+function renderFilterTable(tableId,data){
+ const table=document.getElementById(tableId);
+ if(!data.length){table.innerHTML='';return;}
+
+ const columns=Object.keys(data[0]);
+
+ let html='<thead><tr>';
+
+ columns.forEach((col,index)=>{
+
+   const values=[...new Set(data.map(r=>{
+     const val=(r[col]||'').trim();
+     return val===''?'{blank}':val;
+   }))].sort();
+
+   html+=`
+   <th style="position:relative;">
+    ${col}
+    <button class="filter-btn" onclick="toggleFilter(event,'${tableId}',${index})">▼</button>
+    <div class="filter-popup" id="filter-${tableId}-${index}">
+      <input type="text" class="filter-search" placeholder="Search..." onkeyup="searchFilter(this)">
+      ${values.map(v=>`
+       <label><input type="checkbox" checked value="${escapeHtml(v)}" onchange="applyFilters('${tableId}')"> ${escapeHtml(v)}</label>
+      `).join('')}
+    </div>
+   </th>`;
+ });
+
+ html+='</tr></thead><tbody>';
+ data.forEach(r=>html+=buildRow(columns,r));
+ html+='</tbody>';
+
+ table.innerHTML=html;
+}
+
+function renderTable(tableId,data){
+ const table=document.getElementById(tableId);
+ if(!data.length){table.innerHTML='<tr><td>No Data</td></tr>';return;}
+
+ const columns=Object.keys(data[0]);
+ let html='<thead><tr>'+columns.map(c=>`<th>${c}</th>`).join('')+'</tr></thead><tbody>';
+ data.forEach(r=>html+=buildRow(columns,r));
+ html+='</tbody>';
+ table.innerHTML=html;
+}
+
+function buildRow(columns,row){
+ return `<tr>${
+  columns.map(col=>{
+   const cls=getCellClass(col,row);
+   return `<td class="${cls}">${formatValue(col,row[col])}</td>`;
+  }).join('')
+ }</tr>`;
+}
+
+function getCellClass(column,row){
+
+ const task=(row['Task Name']||'');
+ const workType=(row['Work Order Type']||'');
+
+ const due=parseDateOnly(row['Work Order Due Date']);
+ const deploy=parseDateOnly(row['Requested Deployment Date']);
+ const start=parseDateOnly(row['Task Start Time']);
+
+ const projectCols=['Project Name','Work Order Task ID','Work Order Title'];
+
+ // GREEN
+ if(deploy && task!=='On Hold' && isOlder(deploy)){
+   if(projectCols.includes(column)||column==='Requested Deployment Date') return 'green';
+ }
+
+ // LIGHT GREEN
+ if(deploy && task!=='On Hold' && isToday(deploy)){
+   if(projectCols.includes(column)||column==='Requested Deployment Date') return 'lightgreen';
+ }
+
+ // RED
+ if(workType!=='Action Item' && task!=='On Hold' && due && isOlderOrToday(due)){
+   if(projectCols.includes(column)||column==='Work Order Due Date') return 'red';
+ }
+
+ // ORANGE
+ if(workType!=='Action Item' && task!=='On Hold' && due && isNextBusinessDay(due)){
+   if(projectCols.includes(column)||column==='Work Order Due Date') return 'orange';
+ }
+
+ // CREAM
+ if((task.startsWith('Customer Feedback')||task.startsWith('Rework')) && isTwoDaysOlder(start)){
+   if(projectCols.includes(column)||column==='Task Name'||column==='Task Start Time') return 'cream';
+ }
+
+ // BLUE
+ if(task.startsWith('Quote') && isTwoDaysOlder(start)){
+   if(projectCols.includes(column)||column==='Task Name'||column==='Task Start Time') return 'blue';
+ }
+
+ // PURPLE
+ if(workType==='Action Item' && due && isOlderOrToday(due)){
+   if(projectCols.includes(column)||column==='Work Order Type'||column==='Work Order Due Date') return 'purple';
+ }
+
+ return '';
+}
+
+function renderTeamMembers(data){
+
+ const filtered=data.filter(r=>(r['Assigned To']||'').trim() && (r['Assigned To']||'').trim().toUpperCase()!=='UNASSIGNED');
+
+ const groups={};
+
+ filtered.forEach(r=>{
+   const name=r['Assigned To'];
+   if(!groups[name]) groups[name]=[];
+   groups[name].push(r);
+ });
+
+ Object.keys(groups).forEach(name=>{
+   groups[name].sort(sortByDate('Task Start Time'));
+ });
+
+ const container=document.getElementById('teamContainer');
+
+ let html='';
+
+ Object.keys(groups).sort().forEach(name=>{
+
+   const rows=groups[name];
+   const cols=Object.keys(rows[0]);
+
+   html+=`
+   <div class="accordion">
+    <div class="accordion-header" onclick="this.parentElement.classList.toggle('active')">
+      <span>${name} (${rows.length})</span>
+      <span>▼</span>
+    </div>
+    <div class="accordion-content">
+      <div class="table-wrapper">
+       <table>
+        <thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead>
+        <tbody>
+          ${rows.map(r=>buildRow(cols,r)).join('')}
+        </tbody>
+       </table>
+      </div>
+    </div>
+   </div>`;
+ });
+
+ container.innerHTML=html;
+}
+
+function toggleFilter(e,tableId,index){
+ e.stopPropagation();
+ document.querySelectorAll('.filter-popup').forEach(p=>{
+   if(p.id!==`filter-${tableId}-${index}`) p.style.display='none';
+ });
+ const popup=document.getElementById(`filter-${tableId}-${index}`);
+ popup.style.display=popup.style.display==='block'?'none':'block';
+}
+
+function searchFilter(input){
+ const val=input.value.toLowerCase();
+ input.parentElement.querySelectorAll('label').forEach(label=>{
+   label.style.display=label.innerText.toLowerCase().includes(val)?'block':'none';
+ });
+}
+
+function applyFilters(tableId){
+
+ const table=document.getElementById(tableId);
+ const rows=table.querySelectorAll('tbody tr');
+
+ rows.forEach(row=>{
+
+   let visible=true;
+
+   row.querySelectorAll('td').forEach((cell,index)=>{
+
+     const popup=document.getElementById(`filter-${tableId}-${index}`);
+     if(!popup) return;
+
+     const checked=[...popup.querySelectorAll('input[type="checkbox"]:checked')]
+       .map(c=>c.value);
+
+     let val=cell.innerText.trim();
+     if(val==='') val='{blank}';
+
+     if(!checked.includes(val)){
+       visible=false;
+     }
+   });
+
+   row.style.display=visible?'':'none';
+ });
+}
+
+function parseDate(v){
+
+ if(!v) return null;
+
+ const text=String(v).trim();
+
+ // Handles formats like:
+ // 28-May-2026 12:02:09 PM IST (Exact date requested)
+ // 26-May-2026 01:00:27 PM CET
+
+ const match=text.match(/(\d{1,2})-([A-Za-z]{3})-(\d{4})/);
+
+ if(match){
+
+   const day=parseInt(match[1],10);
+
+   const monthMap={
+     Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,
+     Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11
+   };
+
+   const month=monthMap[match[2]];
+
+   const year=parseInt(match[3],10);
+
+   if(month!==undefined){
+     return new Date(year,month,day);
+   }
+ }
+
+ const d=new Date(text);
+
+ return isNaN(d)?null:d;
+}
+
+function parseDateOnly(v){
+
+ const d=parseDate(v);
+
+ if(!d) return null;
+
+ return new Date(
+   d.getFullYear(),
+   d.getMonth(),
+   d.getDate()
+ );
+}
+
+function startToday(){
+ const d=new Date();
+ d.setHours(0,0,0,0);
+ return d;
+}
+
+function isToday(d){
+ const t=startToday();
+ return d.getTime()===t.getTime();
+}
+
+function isOlder(d){
+ return d<startToday();
+}
+
+function isOlderOrToday(d){
+ return d<=startToday();
+}
+
+<!--
+function isNextBusinessDay(d){
+ const t=startToday();
+ let n=new Date(t);
+
+ if(t.getDay()===5) n.setDate(n.getDate()+3);
+ else n.setDate(n.getDate()+1);
+
+ return d.getTime()===n.getTime();
+}
+-->
+
+function isNextBusinessDay(d){
+
+ const t=startToday();
+
+ let n=new Date(t);
+
+ // Friday
+ if(t.getDay()===5){
+   n.setDate(n.getDate()+3);
+ }
+
+ // Saturday
+ else if(t.getDay()===6){
+   n.setDate(n.getDate()+2);
+ }
+
+ // Sunday
+ else if(t.getDay()===0){
+   n.setDate(n.getDate()+1);
+ }
+
+ // Mon-Thu
+ else{
+   n.setDate(n.getDate()+1);
+ }
+
+ return d.getTime()===n.getTime();
+}
+
+function isTwoDaysOlder(d){
+ if(!d) return false;
+ const t=startToday();
+ const diff=(t-d)/(1000*60*60*24);
+ return diff>=2;
+}
+
+function formatValue(col,val){
+ return val||'';
+}
+
+function sortByDate(col){
+ return (a,b)=>{
+  const da=parseDate(a[col])||new Date(0);
+  const db=parseDate(b[col])||new Date(0);
+  return da-db;
+ };
+}
+
+function escapeHtml(str){
+ return String(str)
+  .replace(/&/g,'&amp;')
+  .replace(/</g,'&lt;')
+  .replace(/>/g,'&gt;')
+  .replace(/"/g,'&quot;');
+}
+
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+ btn.addEventListener('click',()=>{
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById(btn.dataset.tab).classList.add('active');
+ });
+});
+
+document.addEventListener('click',function(e){
+ if(!e.target.closest('.filter-popup') && !e.target.closest('.filter-btn')){
+   document.querySelectorAll('.filter-popup').forEach(p=>p.style.display='none');
+ }
+});
+
+<!--
+function filterView(type){
+
+ // Remove active state
+ document.querySelectorAll('.card.small').forEach(c => c.classList.remove('active'));
+
+ // Add active to clicked
+ event.currentTarget.classList.add('active');
+
+ // Hide all tables
+ document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
+
+ // Show selected
+ const el = document.getElementById(type);
+ if(el) el.style.display = 'block';
+}
+-->
+
+
+function filterView(type, el){
+
+ document.querySelectorAll('.card.small')
+   .forEach(c => c.classList.remove('active'));
+
+ el.classList.add('active');
+
+ document.querySelectorAll('.tab-content')
+   .forEach(c => c.style.display = 'none');
+
+ const target = document.getElementById(type);
+ if(target){
+   target.style.display = 'block';
+ }
+}
+
+
+window.onload = function(){
+  document.querySelectorAll('.tab-content')
+    .forEach(c => c.style.display = 'none');
+
+  document.getElementById('all').style.display = 'block';
+};
+
+function openReportModal(){
+  document.getElementById('reportModal').style.display='flex';
+}
+
+function closeReportModal(){
+  document.getElementById('reportModal').style.display='none';
+}
+
+function generateReportEmail(){
+
+  const checked = [
+    ...document.querySelectorAll('#reportOptions input[type="checkbox"]:checked')
+  ];
+
+  if(checked.length===0){
+    alert('Please select at least one report section.');
+    return;
+  }
+
+  // FILE TIMESTAMP
+  const timestamp =
+    document.getElementById('fileTimestamp').innerText || '';
+
+  // SUBJECT
+  const subject =
+    `Task Queue Monitoring | ${timestamp}`;
+
+  // EMAIL BODY
+  let body =
+`Hi Team,
+
+Please see below monitored queue sections:
+
+`;
+
+  checked.forEach(c=>{
+    body += `• ${c.value}\n`;
+  });
+
+  body += `
+
+`;
+
+  // OPEN OUTLOOK / DEFAULT MAIL CLIENT
+  window.location.href =
+    `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
+  closeReportModal();
+}
+
+</script>
+
+<!-- REPORT MODAL -->
+<div id="reportModal" style="
+  display:none;
+  position:fixed;
+  z-index:9999;
+  left:0;
+  top:0;
+  width:100%;
+  height:100%;
+  background:rgba(0,0,0,0.45);
+  align-items:center;
+  justify-content:center;
+">
+
+  <!-- MODAL BOX -->
+  <div style="
+    width:420px;
+    background:white;
+    border-radius:14px;
+    box-shadow:0 10px 30px rgba(0,0,0,0.25);
+    overflow:hidden;
+  ">
+
+    <!-- HEADER -->
+    <div style="
+      background:#002b5c;
+      color:white;
+      padding:16px 20px;
+      font-size:18px;
+      font-weight:bold;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+    ">
+
+      <span>Email Report</span>
+
+      <span
+        onclick="closeReportModal()"
+        style="
+          cursor:pointer;
+          font-size:22px;
+        ">
+        ×
+      </span>
+
+    </div>
+
+    <!-- CONTENT -->
+    <div style="
+      padding:20px;
+    ">
+
+	<div id="reportOptions"
+	  style="
+		display:flex;
+		flex-direction:column;
+		gap:14px;
+		font-size:14px;
+	  ">
+
+	  <label><input type="checkbox" value="Team Members"> Team Members</label>
+
+	  <label><input type="checkbox" value="Unassigned"> Unassigned</label>
+
+	  <label><input type="checkbox" value="Nearing SLA"> Nearing SLA</label>
+
+	  <label><input type="checkbox" value="M2P"> M2P</label>
+
+	  <label><input type="checkbox" value="Feedback"> Feedback</label>
+
+	  <label><input type="checkbox" value="EE"> EE</label>
+
+	  <label><input type="checkbox" value="Action Item"> Action Item</label>
+
+	  <label><input type="checkbox" value="On Hold"> On Hold</label>
+
+	</div>
+
+    </div>
+
+    <!-- FOOTER -->
+    <div style="
+      padding:16px 20px;
+      display:flex;
+      justify-content:flex-end;
+      gap:10px;
+      border-top:1px solid #e5e7eb;
+    ">
+
+      <button
+        onclick="closeReportModal()"
+        style="
+          padding:10px 18px;
+          border:none;
+          border-radius:8px;
+          background:#d1d5db;
+          cursor:pointer;
+        ">
+        Cancel
+      </button>
+
+      <button
+		onclick="generateReportEmail()"
+        style="
+          padding:10px 18px;
+          border:none;
+          border-radius:8px;
+          background:#002b5c;
+          color:white;
+          cursor:pointer;
+          font-weight:bold;
+        ">
+        Generate Report
+      </button>
+
+    </div>
+
+  </div>
+
+</div>
+</body>
+</html>
